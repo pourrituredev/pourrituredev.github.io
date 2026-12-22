@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="version" content="4a39faa9">
-<script type="importmap">{"imports":{"/assets/audio.js":"/assets/audio.js?07b0f43b","/assets/cathedral.js":"/assets/cathedral.js?1e7b654b","/assets/gl.js":"/assets/gl.js?d4103641","/assets/her.js":"/assets/her.js?fc4707b2","/assets/quality.js":"/assets/quality.js?df43b0e7","/assets/scene.js":"/assets/scene.js?314c1b2a","/assets/solid.js":"/assets/solid.js?dfa37e63","/assets/walk.js":"/assets/walk.js?2a55dbe8"}}</script>
+<meta name="version" content="28ec1a66">
+<script type="importmap">{"imports":{"/assets/audio.js":"/assets/audio.js?4854fe75","/assets/cathedral.js":"/assets/cathedral.js?1e7b654b","/assets/gl.js":"/assets/gl.js?d4103641","/assets/her.js":"/assets/her.js?fc4707b2","/assets/quality.js":"/assets/quality.js?df43b0e7","/assets/scene.js":"/assets/scene.js?314c1b2a","/assets/solid.js":"/assets/solid.js?dfa37e63","/assets/walk.js":"/assets/walk.js?2a55dbe8"}}</script>
 <script>
 // A cached copy of this page may be up to 10 minutes old: ask the server, and reload once if so.
 fetch(location.pathname, { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(t => {
@@ -24,7 +24,7 @@ fetch(location.pathname, { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').
 <link rel="icon" href="../assets/icon-32.png?16cf54e9" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/icon.png?e35cdaef">
 <link rel="preload" href="../assets/tektur.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/base.css?cd0296b0">
+<link rel="stylesheet" href="../assets/base.css?fbf54740">
 <link rel="stylesheet" href="../assets/walk.css?d8a1a74c">
 <script type="module" src="../assets/walk.js?2a55dbe8"></script>
 </head>
@@ -33,7 +33,7 @@ fetch(location.pathname, { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').
 <header class="bar">
   <div class="quality" role="group" aria-label="Graphics quality"><button data-q="auto" aria-pressed="true">Auto</button><button data-q="lq" aria-pressed="false" aria-label="Low quality">LQ</button><button data-q="mq" aria-pressed="false" aria-label="Medium quality">MQ</button><button data-q="hq" aria-pressed="false" aria-label="High quality">HQ</button></div>
   <a class="enter" href="../">Leave</a>
-  <button id="sound" aria-pressed="false"><b class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></b><span>Sound off</span></button>
+  <div class="audio"><button id="sound" aria-pressed="false"><b class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></b><span>Sound off</span></button><input id="volume" type="range" min="0" max="100" value="40" aria-label="Music volume"></div>
 </header>
 <i class="dot" aria-hidden="true"></i>
 <div class="act">

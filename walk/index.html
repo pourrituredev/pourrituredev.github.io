@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pourriture, inside</title>
+<meta name="description" content="Walk through Pourriture's neon cathedral in 3D, in your browser.">
+<meta name="theme-color" content="#121113">
+<meta property="og:title" content="Pourriture, inside">
+<meta property="og:description" content="Walk through a neon cathedral in 3D, in your browser.">
+<meta property="og:url" content="https://pourrituredev.github.io/walk/">
+<meta property="og:image" content="https://pourrituredev.github.io/assets/card.jpg?2">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../assets/icon.png">
+<link rel="preload" href="../assets/tektur.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/walk.css">
+<script type="module" src="../assets/walk.js"></script>
+</head>
+<body>
+<canvas id="world" aria-label="First-person view of the cathedral"></canvas>
+<header class="bar">
+  <div class="quality" role="group" aria-label="Graphics quality"><button data-q="auto" aria-pressed="true">Auto</button><button data-q="lq" aria-pressed="false" aria-label="Low quality">LQ</button><button data-q="mq" aria-pressed="false" aria-label="Medium quality">MQ</button><button data-q="hq" aria-pressed="false" aria-label="High quality">HQ</button></div>
+  <a class="enter" href="../">Leave</a>
+  <button id="sound" aria-pressed="false"><b class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></b><span>Sound off</span></button>
+</header>
+<i class="dot" aria-hidden="true"></i>
+<div class="act">
+  <a id="open" target="_blank" rel="noopener me" hidden><kbd>E</kbd><span></span></a>
+  <button id="hi" hidden><kbd>E</kbd><span>Say hi</span></button>
+</div>
+<div class="stick" aria-hidden="true"><i></i></div>
+<section class="start">
+  <h1>Loading</h1>
+  <p class="keys"><span id="keys">WASD</span> to walk, mouse to look, Shift to run, Space to jump, E to open.</p>
+  <p class="touch">Left thumb walks, right thumb looks around. Tap a sign to open it.</p>
+  <button id="go" hidden>Step inside</button>
+  <noscript><p>This page needs JavaScript. <a href="../">Back to the links</a></p></noscript>
+</section>
+</body>
+</html>

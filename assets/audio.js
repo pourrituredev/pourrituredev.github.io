@@ -65,6 +65,16 @@ export function readSound() {
   sound.level = Math.min(1, all / 118 / 170); sound.bass = Math.max(sound.bass * .86, ((bins[1] + bins[2]) / 510) ** 3);
 }
 
+// A soft step on stone, only while the sound is on.
+let grit;
+export function footstep(run) {
+  if (!sound.on || !ctx) return;
+  if (!grit) { grit = ctx.createBuffer(1, 4410, 44100); const d = grit.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 4; }
+  const s = ctx.createBufferSource(), l = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = grit; s.playbackRate.value = .5 + Math.random() * .2; l.type = 'lowpass'; l.frequency.value = 700; g.gain.value = run ? .3 : .18;
+  s.connect(l).connect(g).connect(ctx.destination); s.start();
+}
+
 export function soundButton(btn) {
   const bars = [...btn.querySelectorAll('i')], label = btn.querySelector('span');
   let busy = false;

@@ -4,7 +4,7 @@ import { QUAD, program, loadImage, pointer, still } from './gl.js';
 
 const FS = `#version 300 es
 precision highp float;
-uniform sampler2D uTex,uGlow; uniform vec2 uRes,uGaze; uniform vec2 uLid;
+uniform sampler2D uTex,uGlow; uniform vec2 uRes,uGaze,uAt; uniform vec2 uLid;
 uniform float uT,uNeon,uRim,uLevel,uGlitch,uWind,uTilt;
 uniform vec3 uRimA,uRimB; out vec4 o;
 const float S=1299.; const vec3 SKIN=vec3(.976,.80,.675);
@@ -39,7 +39,7 @@ vec2 warp(vec2 p){
   return p;
 }
 void main(){
-  vec2 v=gl_FragCoord.xy/uRes; v.y=1.-v.y; vec2 p=(v*1.2-.1)*S; float tear=0.;
+  vec2 v=(gl_FragCoord.xy-uAt)/uRes; v.y=1.-v.y; vec2 p=(v*1.2-.1)*S; float tear=0.;
   if(uGlitch>.01){float r=floor(p.y/34.),n=h(r+floor(uT*22.));tear=(n>1.-uGlitch*.55?1.:0.)*(h(r*3.1+floor(uT*22.))-.5)*190.*uGlitch;p.x+=tear;}
   vec2 q=warp(p); vec4 c=tex(q,0.);
   if(c.a==0.&&uGlitch<.01){vec3 f=glo(q,5.).rgb+glo(q,3.).rgb;if(f.r+f.g+f.b==0.){o=vec4(0);return;}}
@@ -77,35 +77,56 @@ function glowMap(img) {
   x.putImageData(d, 0, 0); return c;
 }
 
-export async function her(el, opt = {}) {
-  const o = { neon: 1, rim: .5, rimA: [.95, .25, .55], rimB: [.2, .85, .8], ...opt };
-  const canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true');
-  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
-  const idle = { draw() {}, glitch() {}, x: 0, y: 0 };
-  if (!gl) return idle;
-  const img = await loadImage(el.querySelector('img').src);
-  const { p, u } = program(gl, QUAD, FS);
-  gl.useProgram(p);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  [img, glowMap(img)].forEach((src, i) => {
-    gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+// Her drawing program for any WebGL2 context. render() fills the current viewport,
+// n pixels square at (x, y), with a 10% margin around the artwork.
+export function puppet(gl, img) {
+  const { p, u } = program(gl, QUAD, FS), tex = [img, glowMap(img)].map(src => {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
   });
-  gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uGlow, 1);
-  el.append(canvas);
-  canvas.addEventListener('webglcontextlost', () => { el.classList.remove('live'); canvas.remove(); me.draw = () => {}; });
-
-  let nextBlink = 2.5, blinkAt = -9, wink = -9, glitch = 0, gx = 0, gy = 0, wind = 0, lastX = pointer.x, clock = 0, shown = false;
+  let nextBlink = 2.5, blinkAt = -9, wink = -9, glitch = 0, clock = 0;
   const lidCurve = s => s < 0 || s > .26 ? 0 : s < .08 ? s / .08 : s < .13 ? 1 : 1 - (s - .13) / .13;
-  const me = {
-    get whole() { return shown && glitch < .01; }, // true while she hides what is behind her
+  return {
+    get glitching() { return glitch; },
     glitch(v = 1) { if (!still) glitch = Math.max(glitch, v); },
+    wink() { if (!still) { wink = clock; glitch = Math.max(glitch, 1); } },
+    render(n, t, dt, { gx = 0, gy = 0, wind = 0, level = 0, neon = 1, rim = .55, rimA = [.95, .25, .55], rimB = [.2, .85, .8], x = 0, y = 0 }) {
+      clock = t; glitch *= Math.exp(-dt * 5);
+      if (t > nextBlink) { blinkAt = t; nextBlink = t + 2.2 + Math.random() * 4.5; }
+      const b = still ? 0 : lidCurve(t - blinkAt), w = lidCurve((t - wink) * .5);
+      gl.useProgram(p); tex.forEach((q, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, q); });
+      gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uGlow, 1);
+      gl.viewport(x, y, n, n); gl.uniform2f(u.uAt, x, y);
+      gl.uniform2f(u.uRes, n, n); gl.uniform1f(u.uT, still ? 0 : t % 1000);
+      gl.uniform2f(u.uGaze, gx * 13, gy * 4); gl.uniform2f(u.uLid, b, Math.max(b, w));
+      gl.uniform1f(u.uTilt, still ? 0 : gx * .022 + Math.sin(t * .8) * .008);
+      gl.uniform1f(u.uWind, wind); gl.uniform1f(u.uGlitch, glitch); gl.uniform1f(u.uLevel, level);
+      gl.uniform1f(u.uNeon, neon); gl.uniform1f(u.uRim, rim);
+      gl.uniform3fv(u.uRimA, rimA); gl.uniform3fv(u.uRimB, rimB);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+}
+
+// Her on the home page: a canvas laid over the plain image inside `el`.
+export async function her(el, opt = {}) {
+  const canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true');
+  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
+  if (!gl) return { draw() {}, glitch() {} };
+  const doll = puppet(gl, await loadImage(el.querySelector('img').src));
+  el.append(canvas);
+  let shown = false, gx = 0, gy = 0, wind = 0, lastX = pointer.x;
+  const me = {
+    get whole() { return shown && doll.glitching < .01; }, // true while she hides what is behind her
+    glitch: doll.glitch,
     draw(t, dt, level = 0, sharp = 2) {
-      clock = t;
       const r = canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, sharp);
       const n = Math.min(1400, Math.max(1, Math.round(r.width * k)));
       if (canvas.width !== n) canvas.width = canvas.height = n;
@@ -113,20 +134,11 @@ export async function her(el, opt = {}) {
       const f = v => Math.max(-1, Math.min(1, v / (r.width * .55)));
       gx += (f(pointer.x - ex) - gx) * .2; gy += (f(pointer.y - ey) - gy) * .2;
       wind += (Math.max(-1, Math.min(1, (pointer.x - lastX) / 40)) - wind) * .06; lastX = pointer.x;
-      glitch *= Math.exp(-dt * 5);
-      if (t > nextBlink) { blinkAt = t; nextBlink = t + 2.2 + Math.random() * 4.5; }
-      const b = still ? 0 : lidCurve(t - blinkAt), w = lidCurve((t - wink) * .5);
-      gl.viewport(0, 0, n, n);
-      gl.uniform2f(u.uRes, n, n); gl.uniform1f(u.uT, still ? 0 : t % 1000);
-      gl.uniform2f(u.uGaze, gx * 13, gy * 4); gl.uniform2f(u.uLid, b, Math.max(b, w));
-      gl.uniform1f(u.uTilt, still ? 0 : gx * .022 + Math.sin(t * .8) * .008);
-      gl.uniform1f(u.uWind, wind); gl.uniform1f(u.uGlitch, glitch); gl.uniform1f(u.uLevel, level);
-      gl.uniform1f(u.uNeon, o.neon); gl.uniform1f(u.uRim, o.rim);
-      gl.uniform3fv(u.uRimA, o.rimA); gl.uniform3fv(u.uRimB, o.rimB);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      doll.render(n, t, dt, { gx, gy, wind, level, ...opt });
       if (!shown) { shown = true; el.classList.add('live'); } // hide the flat image only once a frame exists
     },
   };
-  el.addEventListener('click', () => { if (!still) { wink = clock; me.glitch(1); } });
+  canvas.addEventListener('webglcontextlost', () => { el.classList.remove('live'); canvas.remove(); me.draw = () => {}; });
+  el.addEventListener('click', doll.wink);
   return me;
 }

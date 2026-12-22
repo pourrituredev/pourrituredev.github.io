@@ -1,5 +1,6 @@
 import { QUAD, program, pointer, loop, still, coarse } from './gl.js';
 import { her } from './her.js';
+import { quality } from './quality.js';
 import { solid } from './solid.js';
 import { sound, readSound, soundButton } from './audio.js';
 
@@ -7,7 +8,7 @@ import { sound, readSound, soundButton } from './audio.js';
 // rose window) exactly behind her head at any screen size; uSize is her height.
 const FS = `#version 300 es
 precision highp float;
-uniform vec2 uRes,uHead,uLook; uniform float uSize,uT,uBass,uLevel,uCam,uSpin,uFlash; uniform vec3 uTint; uniform int uSteps;
+uniform vec2 uRes,uHead,uLook; uniform float uSize,uT,uBass,uLevel,uCam,uSpin,uFlash; uniform vec3 uTint; uniform int uSteps,uMirror; uniform float uPulse[32];
 out vec4 o;
 const float W=3.35,H=3.7,BAY=1.9,END=13.,RY=3.5,RR=2.95;
 const vec3 RAS=vec3(.72,.07,.32),TEA=vec3(.03,.50,.46),PNK=vec3(.98,.30,.52),TLI=vec3(.22,.74,.68),CRM=vec3(1.,.93,.84);
@@ -18,12 +19,13 @@ float bayz(float z){return mod(z+BAY*.5,BAY)-BAY*.5;}
 float map(vec3 p){
   float v=vault(p),z=bayz(p.z),d=v;
   d=min(d,max(v-.24,abs(z)-.12));                              // transverse ribs
-  float dg=abs(abs(z)-BAY*.5*clamp(abs(p.x)/W,0.,1.))-.045;     // diagonal ribs
-  if(p.y>H)d=min(d,max(v-.12,dg*.8));
-  vec2 c=vec2(abs(p.x)-W+.12,z);float a=atan(c.y,c.x);
-  d=min(d,length(c)-.27-.035*cos(a*8.));                        // clustered pillars
-  d=min(d,max(length(c)-.42,abs(p.y-H+.1)-.09));                // capitals
-  d=min(d,max(length(c)-.44,p.y-.35));
+  if(p.y>H)d=min(d,max(v-.12,(abs(abs(z)-BAY*.5*clamp(abs(p.x)/W,0.,1.))-.045)*.8));  // diagonal ribs
+  vec2 c=vec2(abs(p.x)-W+.12,z);float lc=length(c);
+  if(lc-.44<d){                                                 // only near a pillar:
+    d=min(d,lc-.27-.035*cos(atan(c.y,c.x)*8.));    // clustered shaft
+    d=min(d,max(lc-.42,abs(p.y-H+.1)-.09));                     // capital
+    d=min(d,max(lc-.44,p.y-.35));                               // foot
+  }
   return min(d,p.y);
 }
 // the rose window, rebuilt as a projected machine: rings of light that counter-rotate
@@ -52,12 +54,11 @@ vec4 rose(vec2 p){
   return vec4(c*(1.+uBass*.5),1.);
 }
 vec3 tube(float id){return mod(id,2.)<.5?RAS*1.5+vec3(.1,0,.05):TEA*1.5;}
-float pulse(float z){return .35+.9*pow(.5+.5*sin(z*.9-uT*1.6),6.)+uBass*1.3;}
+float pulse(float id){return uPulse[int(id)+16];}  // brightness of each arch, worked out once per frame on the CPU
 vec3 shade(vec3 p,vec3 rd,out float refl){
-  refl=0.;vec2 e=vec2(.004,0);
-  vec3 n=normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));
-  if(p.z>END-.03){vec4 r=rose(p.xy-vec2(0,RY));if(r.a>0.)return r.rgb*2.1;
+  refl=0.;if(p.z>END-.03){vec4 r=rose(p.xy-vec2(0,RY));if(r.a>0.)return r.rgb*2.1;
     float d=length(p.xy-vec2(0,RY))-RR;return RAS*.5*exp(-d*3.5)+vec3(.02,.018,.022)+CRM*.35*smoothstep(.03,.0,abs(d-.09));}
+  vec2 e=vec2(.004,0);vec3 n=normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));
   vec3 toR=vec3(0,RY,END-.6)-p;float dr=length(toR);toR/=dr;
   float dif=max(dot(n,toR),0.);
   float ao=clamp(map(p+n*.25)/.25,0.,1.);
@@ -68,9 +69,9 @@ vec3 shade(vec3 p,vec3 rd,out float refl){
   vec3 c=stone*(mix(RAS,PNK,.4)*2.6*dif*(6./(3.+dr*dr*.35))+vec3(.05,.045,.06))*ao;
   vec3 rr=reflect(rd,n);c+=(mix(PNK,CRM,.3)*pow(max(dot(rr,toR),0.),22.)*(p.y>H?.22:.9)+TEA*.25*pow(1.-max(dot(-rd,n),0.),3.))*ao;
   float id=floor((p.z+BAY*.5)/BAY),z=bayz(p.z),v=vault(p);
-  c+=stone*tube(id)*pulse(id*BAY)*2./(1.+z*z*22.)*ao+led;      // neon spill on the plates
+  c+=stone*tube(id)*pulse(id)*2./(1.+z*z*22.)*ao+led;      // neon spill on the plates
   float az=abs(z);if(p.y>.4&&(p.y>H-.1?v>.2&&v<.3:abs(p.x)<W-.3)&&az<.07){   // the tubes themselves
-    float k=smoothstep(.05,.03,az);c=mix(c,tube(id)*1.6+CRM*.75*smoothstep(.028,.008,az),k)*(k>.5?.75+pulse(id*BAY)*.45:1.);}
+    float k=smoothstep(.05,.03,az);c=mix(c,tube(id)*1.6+CRM*.75*smoothstep(.028,.008,az),k)*(k>.5?.75+pulse(id)*.45:1.);}
   if(p.y>.03&&v<.05&&p.y<H+.6){                                 // side lancets
     float lz=abs(p.z-(floor(p.z/BAY)+.5)*BAY),yy=p.y-.9,w=.36;
     float top=2.2,s=yy<top?w-lz:(w+.5)-length(vec2(lz+.5,yy-top));
@@ -90,7 +91,7 @@ vec3 trace(vec3 ro,vec3 rd,int steps,out vec3 hit,out float refl){
   for(int i=0;i<steps;i++){
     vec3 p=ro+rd*t;float d=map(p);
     if(p.y>.4){float z=bayz(p.z),id=floor((p.z+BAY*.5)/BAY),v=vault(p)-.27;float q=p.y>H-.2?length(vec2(v,z)):length(vec2(abs(p.x)-W+.42,z));
-      g+=tube(id)*pulse(id*BAY)*(.0011/(.0009+q*q)*clamp(d,.035,.4)+.012*exp(-q*3.)*min(d,.4));}
+      g+=tube(id)*pulse(id)*(.0011/(.0009+q*q)*clamp(d,.035,.4)+.012*exp(-q*3.)*min(d,.4));}
     if(d<.0018*t+.001)break;t+=d*.86;if(t>te){t=te;break;}
   }
   hit=ro+rd*t;vec3 c=shade(hit,rd,refl);if(hit.y>H)c*=mix(.3,1.,smoothstep(1.5,7.,t));
@@ -106,7 +107,8 @@ void main(){
   if(refl>0.){
     vec2 rp=(noise(hit.xz*vec2(5.,2.2)+uT*.12)-.5)*vec2(.075,.02)+(vec2(noise(hit.xz*22.),noise(hit.zx*22.))-.5)*.03;
     vec3 n=normalize(vec3(rp.x,1.,rp.y)),r2=reflect(rd,n);float fr=.25+.75*pow(1.-max(dot(-rd,n),0.),3.);
-    c+=trace(hit+n*.02,r2,uSteps/2,h2,x)*fr*refl;
+    if(uMirror>0)c+=trace(hit+n*.02,r2,uSteps/2,h2,x)*fr*refl;
+    else if(r2.z>.01){vec4 m=rose((hit+r2*(END-hit.z)/r2.z).xy-vec2(0,RY));c+=m.rgb*1.5*fr*refl;}  // LQ: only the window is mirrored, no second trace
   }
   float d=length(uv),a=atan(uv.y,uv.x);                          // shafts of light from the rose
   float ray=pow(noise(vec2(a*5.+uSpin*2.,uT*.12)),2.)*.7+pow(noise(vec2(a*13.-uSpin,uT*.2+4.)),3.)*.7;
@@ -119,10 +121,41 @@ void main(){
   o=vec4(pow(max(c,0.),vec3(.86)),1.);
 }`;
 
+// Pixels nobody can see are never drawn: those behind a link plate, and those
+// behind the parts of her that stay solid with a margin wider than any of her
+// movements (ellipses, in pixels of the original drawing: x, y, radii).
+const BODY = [[640, 360, 170, 225], [640, 910, 290, 105], [640, 1060, 390, 165]], ROW = 16;
+
+// Calls paint(x, y, w, h) for a few large rectangles covering everything visible.
+function visible(w, h, s, her, plates, paint) {
+  const k = her ? her.width / 1299 * s : 0;
+  const spanAt = (o, y) => { // half-width of shape o at height y, negative when outside
+    const d = Math.abs(y - o.y);
+    return o.plate ? (d > o.h - 3 * s ? -1 : Math.min(o.w - 3 * s, o.w + o.h - 24 * s - d)) : d >= o.h ? -1 : o.w * Math.sqrt(1 - (d / o.h) ** 2);
+  };
+  const shapes = plates.map(r => ({ plate: 1, x: (r.left + r.width / 2) * s, y: h - (r.top + r.height / 2) * s, w: r.width / 2 * s, h: r.height / 2 * s }));
+  if (her) for (const [x, y, rx, ry] of BODY) shapes.push({ x: her.left * s + x * k, y: h - her.top * s - y * k, w: rx * k, h: ry * k });
+  let open = 0; // start of the current run of full-width rows
+  for (let y = 0; y < h; y += ROW) {
+    const top = Math.min(h, y + ROW), gaps = [];
+    for (const o of shapes) { // convex, so covered at both edges of the row means covered between them
+      const r = Math.min(spanAt(o, y), spanAt(o, top)); if (r < ROW) continue;
+      const a = Math.max(0, Math.ceil((o.x - r) / 2) * 2), b = Math.min(w, Math.floor((o.x + r) / 2) * 2); if (b > a) gaps.push([a, b]);
+    }
+    if (!gaps.length) continue;
+    if (y > open) paint(0, open, w, y - open);
+    let x = 0; for (const [a, b] of gaps.sort((p, q) => p[0] - q[0])) { if (a > x) paint(x, y, a - x, top - y); x = Math.max(x, b); }
+    if (x < w) paint(x, y, w - x, top - y);
+    open = top;
+  }
+  if (open < h) paint(0, open, w, h - open);
+}
+
 const canvas = document.getElementById('nave'), figure = document.querySelector('.her');
 const wave = soundButton(document.getElementById('sound'));
 const links = [...document.querySelectorAll('.links a')];
 const tints = [[1, .93, .84], [.98, .2, .42], [.15, .78, .7]];
+let redraw = () => {};
 let tint = tints[0].slice(), aim = tints[0], flash = 0, hover = 0, spin = 0, nave = null;
 
 try {
@@ -131,47 +164,49 @@ try {
   canvas.addEventListener('webglcontextlost', () => { nave = null; });
 } catch (e) { console.error(e); }
 
-const she = await her(figure, { rim: .55 }).catch(e => (console.error(e), { draw() {}, glitch() {} }));
-const logos = await solid(document.querySelector('.front')).catch(e => (console.error(e), { draw() {}, spin() {} }));
+const [she, logos] = await Promise.all([
+  her(figure, { rim: .55 }).catch(e => (console.error(e), { draw() {}, glitch() {} })),
+  solid(document.querySelector('.front')).catch(e => (console.error(e), { draw() {}, spin() {} })),
+]);
 links.forEach((a, i) => {
   const on = () => { aim = tints[i]; hover = 1; she.glitch(.55); logos.spin(i, true); redraw(); }, off = () => { hover = 0; logos.spin(i, false); redraw(); };
   a.addEventListener('pointerenter', on); a.addEventListener('focus', on);
   a.addEventListener('pointerleave', off); a.addEventListener('blur', off);
 });
 
-// Resolution follows the frame rate, so a weak phone stays smooth.
-// ?q=0.8 locks it (handy for screenshots).
-const locked = +new URLSearchParams(location.search).get('q') || 0;
-const scales = [.3, .4, .5, .62, .75, .9, 1.1, 1.35];
-let level = coarse ? 3 : 4, slow = 0, frames = 0, ceiling = scales.length - 1, start = null;
+const q = quality(document.querySelector('.quality'), () => redraw());
+const pulses = new Float32Array(32);
+let start = null, tickN = 0, drawn = '';
 
 function draw(t, dt) {
-  start ??= t; readSound(); wave();
-  she.draw(t, dt, sound.bass); logos.draw(t, dt, sound.bass, level < 2 ? 1 : 2);
-  if (!nave) return;
-  const { gl, u } = nave;
-  if (!locked && !still) {
-    slow += dt;
-    if (++frames === 45) {
-      const ms = slow / 45 * 1000; slow = frames = 0;
-      if (ms > 21 && level > 0) { level--; ceiling = level; } else if (ms < 17.6 && level < ceiling) level++;
-    }
-  }
-  const s = locked || (still ? 1 : scales[level]), w = Math.max(1, canvas.clientWidth * s | 0), h = Math.max(1, canvas.clientHeight * s | 0);
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  gl.viewport(0, 0, w, h);
-  const b = figure.getBoundingClientRect(), k = 1 - Math.exp(-dt * 5), T = still ? 6 : t;
+  start ??= t; readSound(); wave(); q.tick(t);
+  const { scale: s, steps, mirror, sharp, every } = q.now;
+  she.draw(t, dt, sound.bass, sharp); logos.draw(t, dt, sound.bass, sharp);
+  const k = 1 - Math.exp(-dt * 5);
   flash += (hover - flash) * k; for (let i = 0; i < 3; i++) tint[i] += (aim[i] - tint[i]) * k;
   spin += dt * (.035 + flash * .5 + sound.bass * .25);
-  const intro = still ? 1 : 1 - (1 - Math.min(1, (t - start) / 3.6)) ** 4;
+  if (!nave) return;
+  const { gl, u } = nave;
+  const w = Math.max(1, canvas.clientWidth * s | 0), h = Math.max(1, canvas.clientHeight * s | 0);
+  // a frozen scene is only redrawn when the window changes, a slow one every other frame
+  const key = w + 'x' + h, intro = still || !every ? 1 : 1 - (1 - Math.min(1, (t - start) / 3.6)) ** 4;
+  if (!still && drawn === key && (every ? tickN++ % every : true)) return;
+  drawn = key;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  const b = figure.getBoundingClientRect(), T = still ? 6 : t;
   gl.uniform2f(u.uRes, w, h);
   gl.uniform2f(u.uHead, (b.left + b.width * .52) * s, h - (b.top + b.height * .36) * s);
   gl.uniform1f(u.uSize, b.height * s); gl.uniform1f(u.uT, T % 1000);
   gl.uniform2f(u.uLook, still ? 0 : pointer.x / innerWidth * 2 - 1, still ? 0 : 1 - pointer.y / innerHeight * 2);
+  for (let i = 0; i < 32; i++) pulses[i] = .35 + .9 * (.5 + .5 * Math.sin((i - 16) * 1.9 * .9 - T % 1000 * 1.6)) ** 6 + sound.bass * 1.3;
+  gl.uniform1fv(u['uPulse[0]'], pulses);
   gl.uniform1f(u.uBass, sound.bass); gl.uniform1f(u.uLevel, sound.level);
   gl.uniform1f(u.uCam, -13 + 13.5 * intro + (still ? 0 : Math.sin(t * .25) * .25));
   gl.uniform1f(u.uSpin, spin); gl.uniform1f(u.uFlash, flash); gl.uniform3fv(u.uTint, tint);
-  gl.uniform1i(u.uSteps, coarse ? 54 : 72);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.uniform1i(u.uSteps, coarse ? Math.min(steps, 54) : steps); gl.uniform1i(u.uMirror, mirror);
+  gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);
+  // she only counts as cover while whole, and a frozen scene must be complete because she can still glitch
+  visible(w, h, s, every && she.whole ? b : null, every ? links.map(a => a.getBoundingClientRect()) : [], (x, y, rw, rh) => { gl.scissor(x, y, rw, rh); gl.drawArrays(gl.TRIANGLES, 0, 3); });
 }
-const redraw = loop(draw);
+redraw = loop(draw);

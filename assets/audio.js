@@ -84,6 +84,7 @@ export function soundButton(btn) {
     } catch (e) { console.error(e); btn.hidden = true; }
     busy = false;
   });
-  return () => bars.forEach((b, i) => b.style.setProperty('--l', sound.on && bins ? (bins[4 + i * 14] / 255).toFixed(2) : 0));
+  let idle = false;
+  return () => { if (!sound.on && idle) return; idle = !sound.on; bars.forEach((b, i) => b.style.setProperty('--l', sound.on && bins ? (bins[4 + i * 14] / 255).toFixed(2) : 0)); };
 }
 document.addEventListener('visibilitychange', () => { if (ctx && sound.on) document.hidden ? ctx.suspend() : ctx.resume(); });

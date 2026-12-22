@@ -7,19 +7,24 @@ precision highp float;
 uniform sampler2D uTex,uGlow; uniform vec2 uRes,uGaze; uniform vec2 uLid;
 uniform float uT,uNeon,uRim,uLevel,uGlitch,uWind,uTilt;
 uniform vec3 uRimA,uRimB; out vec4 o;
-const float S=1299.;
+const float S=1299.; const vec3 SKIN=vec3(.976,.80,.675);
 float h(float n){return fract(sin(n*91.7)*4375.5);}
 float ell(vec2 p,vec2 c,vec2 r){return length((p-c)/r);}
 vec4 tex(vec2 p,float l){vec2 u=p/S;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec4(0);return textureLod(uTex,u,l);}
 vec4 glo(vec2 p,float l){return textureLod(uGlow,clamp(p/S,0.,1.),l);}
-// eyelid: slide the lash band down over the eye and fill skin behind it
-vec4 lid(vec4 c,vec2 p,float x0,float x1,float ya,float yb,float up,float la,float lb,float dn,float k){
-  float t=(p.x-x0)/(x1-x0); if(k<.01||t<0.||t>1.)return c;
-  float b=4.*t*(1.-t),u=mix(ya,yb,t)-up*b,l=mix(la,lb,t)+dn*b,cur=mix(u,l,k),th=6.+8.*b;
-  float edge=smoothstep(0.,.06,t)*smoothstep(1.,.94,t);
-  float skin=smoothstep(u-th-1.,u-th+1.,p.y)*smoothstep(cur+1.,cur-1.,p.y)*edge;
-  float lash=smoothstep(cur-th*.8-1.,cur-th*.8+1.,p.y)*smoothstep(cur+1.5,cur-.5,p.y)*edge;
-  c.rgb=mix(c.rgb,vec3(.976,.80,.675),skin); c.rgb=mix(c.rgb,vec3(.03),lash); return c;
+// Blink. The whole lash band travels down while staying hinged on the eyeliner
+// wing, the lower lid rises to meet it, and skin fills in behind both.
+// x: eye span, top: outline of the drawn band, e: height at both corners, o: outer side
+vec4 lid(vec4 c,vec2 p,vec2 x,vec3 top,vec2 e,float up,float dn,float o,float k){
+  if(k<.01||p.x<x.x||p.x>x.y||p.y<400.||p.y>550.)return c;
+  float t=(p.x-x.x)/(x.y-x.x),b=4.*t*(1.-t),s=o<0.?t:1.-t,w=1.-pow(1.-s,1.35),base=mix(e.x,e.y,t);  // s: 0 at the wing
+  float hi=mix(top.x,top.y,t)-top.z*sqrt(b),u=base-up*b,l=base+dn*pow(4.*w*(1.-w),.7);
+  float cur=mix(u,mix(u,l,.80),k),low=mix(l+3.5,cur-2.,smoothstep(.35,1.,k)),th=mix(17.,3.,smoothstep(0.,1.,s))+2.*b;
+  float in_=smoothstep(.0,.02,s),on=smoothstep(0.,.1,k);
+  float skin=smoothstep(hi-1.,hi+1.,p.y)*smoothstep(1.,-1.,p.y-(s<.12?cur-th+2.:cur)),lo=l+3.5+10.*smoothstep(.3,.1,s);
+  float under=smoothstep(low-1.,low+1.,p.y)*smoothstep(lo+1.,lo-1.,p.y)*smoothstep(.35,.6,k)*smoothstep(.03,.07,s);
+  float lash=smoothstep(cur-th-1.,cur-th+1.,p.y)*smoothstep(cur+1.,cur-1.,p.y)*smoothstep(1.,.98,s);
+  c.rgb=mix(c.rgb,SKIN,skin*in_*on); c.rgb=mix(c.rgb,vec3(.988,.822,.708),under); c.rgb=mix(c.rgb,vec3(.035,.03,.035),lash*on); return c;
 }
 vec2 warp(vec2 p){
   p.y+=(1270.-p.y)*.005*sin(uT*1.7);                                   // breathing
@@ -36,10 +41,12 @@ vec2 warp(vec2 p){
 void main(){
   vec2 v=gl_FragCoord.xy/uRes; v.y=1.-v.y; vec2 p=(v*1.2-.1)*S; float tear=0.;
   if(uGlitch>.01){float r=floor(p.y/34.),n=h(r+floor(uT*22.));tear=(n>1.-uGlitch*.55?1.:0.)*(h(r*3.1+floor(uT*22.))-.5)*190.*uGlitch;p.x+=tear;}
-  vec2 q=warp(p); vec4 c=tex(q,0.); c.rgb/=max(c.a,.001);
+  vec2 q=warp(p); vec4 c=tex(q,0.);
+  if(c.a==0.&&uGlitch<.01){vec3 f=glo(q,5.).rgb+glo(q,3.).rgb;if(f.r+f.g+f.b==0.){o=vec4(0);return;}}
+  c.rgb/=max(c.a,.001);
   if(uGlitch>.01){float s=9.*uGlitch;vec4 a=tex(q+vec2(s,0),0.),b=tex(q-vec2(s,0),0.);float A=max(c.a,max(a.a,b.a));c.r=a.r;c.b=b.b;c.a=A;}
-  c=lid(c,q,523.,632.,505.,491.,11.,505.,493.,29.,uLid.x);
-  c=lid(c,q,736.,840.,470.,441.,7.,474.,443.,29.,uLid.y);
+  c=lid(c,q,vec2(517.,642.),vec3(489.,484.,19.),vec2(503.,494.),9.,30.,-1.,uLid.x);
+  c=lid(c,q,vec2(725.,846.),vec3(460.,413.,11.),vec2(477.,440.),9.,31.,1.,uLid.y);
   c.rgb*=c.a;
   // back light: brighten where the silhouette ends within a few pixels
   float ea=tex(q+vec2(-11,-9),2.).a, eb=tex(q+vec2(11,-9),2.).a;
@@ -95,10 +102,11 @@ export async function her(el, opt = {}) {
   let nextBlink = 2.5, blinkAt = -9, wink = -9, glitch = 0, gx = 0, gy = 0, wind = 0, lastX = pointer.x, clock = 0, shown = false;
   const lidCurve = s => s < 0 || s > .26 ? 0 : s < .08 ? s / .08 : s < .13 ? 1 : 1 - (s - .13) / .13;
   const me = {
+    get whole() { return shown && glitch < .01; }, // true while she hides what is behind her
     glitch(v = 1) { if (!still) glitch = Math.max(glitch, v); },
-    draw(t, dt, level = 0) {
+    draw(t, dt, level = 0, sharp = 2) {
       clock = t;
-      const r = canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2);
+      const r = canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, sharp);
       const n = Math.min(1400, Math.max(1, Math.round(r.width * k)));
       if (canvas.width !== n) canvas.width = canvas.height = n;
       const ex = r.left + r.width * .52, ey = r.top + r.height * .4;

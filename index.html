@@ -19,12 +19,18 @@
 <link rel="preload" href="assets/tektur.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/base.css">
 <link rel="stylesheet" href="assets/cathedral.css">
+<link rel="preload" href="assets/chakra-petch.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="assets/gl.js">
+<link rel="modulepreload" href="assets/her.js">
+<link rel="modulepreload" href="assets/solid.js">
+<link rel="modulepreload" href="assets/audio.js">
+<link rel="modulepreload" href="assets/quality.js">
 <script type="module" src="assets/cathedral.js"></script>
 </head>
 <body>
 <canvas id="nave" aria-hidden="true"></canvas>
 <header class="bar">
-  <p>Music &amp; dev</p>
+  <div class="quality" role="group" aria-label="Graphics quality"><button data-q="auto" aria-pressed="true">Auto</button><button data-q="lq" aria-pressed="false" aria-label="Low quality">LQ</button><button data-q="hq" aria-pressed="false" aria-label="High quality">HQ</button></div>
   <button id="sound" aria-pressed="false"><b class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></b><span>Sound off</span></button>
 </header>
 <main>

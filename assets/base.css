@@ -24,8 +24,10 @@ main{overflow:clip}
 /* top bar */
 .bar{position:absolute;z-index:10;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:calc(var(--pad)*.6) var(--pad);padding-top:max(calc(var(--pad)*.6),env(safe-area-inset-top))}
 .bar button{display:flex;align-items:center;min-height:44px;padding:0 10px;font-size:15px;opacity:.85;transition:opacity .2s}
-.bar button{margin-right:-10px;gap:9px}
+#sound{margin-right:-10px;gap:9px}
 .bar button:hover,.bar [aria-pressed=true]{opacity:1}
+.quality{display:flex;margin-left:-10px}
+.quality [aria-pressed=true]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px;text-decoration-color:var(--accent)}
 .wave{display:flex;align-items:center;gap:2px;height:16px}
 .wave i{width:2px;height:100%;background:currentColor;transform:scaleY(calc(.15 + var(--l,0)*.85))}
 

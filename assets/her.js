@@ -1,0 +1,124 @@
+// Animates her from ONE flat image. Every motion below is a coordinate warp in
+// a fragment shader, in the pixel space of the original 1299px artwork.
+import { QUAD, program, loadImage, pointer, still } from './gl.js';
+
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex,uGlow; uniform vec2 uRes,uGaze; uniform vec2 uLid;
+uniform float uT,uNeon,uRim,uLevel,uGlitch,uWind,uTilt;
+uniform vec3 uRimA,uRimB; out vec4 o;
+const float S=1299.;
+float h(float n){return fract(sin(n*91.7)*4375.5);}
+float ell(vec2 p,vec2 c,vec2 r){return length((p-c)/r);}
+vec4 tex(vec2 p,float l){vec2 u=p/S;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec4(0);return textureLod(uTex,u,l);}
+vec4 glo(vec2 p,float l){return textureLod(uGlow,clamp(p/S,0.,1.),l);}
+// eyelid: slide the lash band down over the eye and fill skin behind it
+vec4 lid(vec4 c,vec2 p,float x0,float x1,float ya,float yb,float up,float la,float lb,float dn,float k){
+  float t=(p.x-x0)/(x1-x0); if(k<.01||t<0.||t>1.)return c;
+  float b=4.*t*(1.-t),u=mix(ya,yb,t)-up*b,l=mix(la,lb,t)+dn*b,cur=mix(u,l,k),th=6.+8.*b;
+  float edge=smoothstep(0.,.06,t)*smoothstep(1.,.94,t);
+  float skin=smoothstep(u-th-1.,u-th+1.,p.y)*smoothstep(cur+1.,cur-1.,p.y)*edge;
+  float lash=smoothstep(cur-th*.8-1.,cur-th*.8+1.,p.y)*smoothstep(cur+1.5,cur-.5,p.y)*edge;
+  c.rgb=mix(c.rgb,vec3(.976,.80,.675),skin); c.rgb=mix(c.rgb,vec3(.03),lash); return c;
+}
+vec2 warp(vec2 p){
+  p.y+=(1270.-p.y)*.005*sin(uT*1.7);                                   // breathing
+  float head=1.-smoothstep(600.,790.,p.y), a=uTilt*head;               // head tilt round the neck
+  vec2 q=p-vec2(722.,700.); p=vec2(722.,700.)+mat2(cos(a),-sin(a),sin(a),cos(a))*q;
+  float hand=1.-smoothstep(.85,1.35,ell(p,vec2(428.,612.),vec2(92.,112.)));
+  float w=(1.-smoothstep(230.,480.,p.x))*smoothstep(90.,560.,p.y)*(1.-smoothstep(700.,800.,p.y))*(1.-hand);
+  p.x-=w*(11.*sin(uT*1.25+p.y*.007)+5.*sin(uT*2.6+p.y*.019)+uWind*26.); // ponytail
+  p.y-=w*6.*sin(uT*1.6+p.x*.012);
+  float e=1.-smoothstep(33.,64.,length(p-vec2(584.,497.))); p-=uGaze*e; // irises
+  e=1.-smoothstep(33.,64.,length(p-vec2(778.,457.))); p-=uGaze*e;
+  return p;
+}
+void main(){
+  vec2 v=gl_FragCoord.xy/uRes; v.y=1.-v.y; vec2 p=(v*1.2-.1)*S; float tear=0.;
+  if(uGlitch>.01){float r=floor(p.y/34.),n=h(r+floor(uT*22.));tear=(n>1.-uGlitch*.55?1.:0.)*(h(r*3.1+floor(uT*22.))-.5)*190.*uGlitch;p.x+=tear;}
+  vec2 q=warp(p); vec4 c=tex(q,0.); c.rgb/=max(c.a,.001);
+  if(uGlitch>.01){float s=9.*uGlitch;vec4 a=tex(q+vec2(s,0),0.),b=tex(q-vec2(s,0),0.);float A=max(c.a,max(a.a,b.a));c.r=a.r;c.b=b.b;c.a=A;}
+  c=lid(c,q,523.,632.,505.,491.,11.,505.,493.,29.,uLid.x);
+  c=lid(c,q,736.,840.,470.,441.,7.,474.,443.,29.,uLid.y);
+  c.rgb*=c.a;
+  // back light: brighten where the silhouette ends within a few pixels
+  float ea=tex(q+vec2(-11,-9),2.).a, eb=tex(q+vec2(11,-9),2.).a;
+  c.rgb+=(uRimA*(1.-ea)+uRimB*(1.-eb))*c.a*uRim;
+  // streaks, blush and sleeve thorns as light sources
+  float run=.6+.4*sin(q.y*.018-uT*3.)+uLevel*1.1;
+  vec3 g=glo(q,0.).rgb*.55*run*c.a+glo(q,3.).rgb*.5*run+glo(q,5.).rgb*.65*run;
+  c.rgb+=g*uNeon;
+  c.a=clamp(c.a+max(g.r,max(g.g,g.b))*uNeon*.25,0.,1.);
+  o=vec4(min(c.rgb,1.),c.a);
+}`;
+
+// Streaks / blush / sleeve thorns picked out by colour, once, at half size.
+function glowMap(img) {
+  const n = 512, c = document.createElement('canvas'); c.width = c.height = n;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, n, n);
+  const d = x.getImageData(0, 0, n, n), a = d.data;
+  for (let i = 0; i < a.length; i += 4) {
+    const r = a[i], g = a[i + 1], b = a[i + 2], k = i / 4, px = (k % n) / n * 1299, py = (k / n | 0) / n * 1299;
+    let out = [0, 0, 0];
+    if (a[i + 3] > 200) {
+      if (r - g > 85) out = b > 120 && r < 215 ? [232, 44, 128] : [255, 80, 130];
+      else if (g - r > 45) out = [30, 190, 178];
+      else if (r > 200 && b > 200 && py > 750 && py < 1060 && (px < 390 || px > 800)) out = [150, 215, 205];
+    }
+    a[i] = out[0]; a[i + 1] = out[1]; a[i + 2] = out[2]; a[i + 3] = 255;
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+
+export async function her(el, opt = {}) {
+  const o = { neon: 1, rim: .5, rimA: [.95, .25, .55], rimB: [.2, .85, .8], ...opt };
+  const canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true');
+  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
+  const idle = { draw() {}, glitch() {}, x: 0, y: 0 };
+  if (!gl) return idle;
+  const img = await loadImage(el.querySelector('img').src);
+  const { p, u } = program(gl, QUAD, FS);
+  gl.useProgram(p);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  [img, glowMap(img)].forEach((src, i) => {
+    gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  });
+  gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uGlow, 1);
+  el.append(canvas);
+  canvas.addEventListener('webglcontextlost', () => { el.classList.remove('live'); canvas.remove(); me.draw = () => {}; });
+
+  let nextBlink = 2.5, blinkAt = -9, wink = -9, glitch = 0, gx = 0, gy = 0, wind = 0, lastX = pointer.x, clock = 0, shown = false;
+  const lidCurve = s => s < 0 || s > .26 ? 0 : s < .08 ? s / .08 : s < .13 ? 1 : 1 - (s - .13) / .13;
+  const me = {
+    glitch(v = 1) { if (!still) glitch = Math.max(glitch, v); },
+    draw(t, dt, level = 0) {
+      clock = t;
+      const r = canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2);
+      const n = Math.min(1400, Math.max(1, Math.round(r.width * k)));
+      if (canvas.width !== n) canvas.width = canvas.height = n;
+      const ex = r.left + r.width * .52, ey = r.top + r.height * .4;
+      const f = v => Math.max(-1, Math.min(1, v / (r.width * .55)));
+      gx += (f(pointer.x - ex) - gx) * .2; gy += (f(pointer.y - ey) - gy) * .2;
+      wind += (Math.max(-1, Math.min(1, (pointer.x - lastX) / 40)) - wind) * .06; lastX = pointer.x;
+      glitch *= Math.exp(-dt * 5);
+      if (t > nextBlink) { blinkAt = t; nextBlink = t + 2.2 + Math.random() * 4.5; }
+      const b = still ? 0 : lidCurve(t - blinkAt), w = lidCurve((t - wink) * .5);
+      gl.viewport(0, 0, n, n);
+      gl.uniform2f(u.uRes, n, n); gl.uniform1f(u.uT, still ? 0 : t % 1000);
+      gl.uniform2f(u.uGaze, gx * 13, gy * 4); gl.uniform2f(u.uLid, b, Math.max(b, w));
+      gl.uniform1f(u.uTilt, still ? 0 : gx * .022 + Math.sin(t * .8) * .008);
+      gl.uniform1f(u.uWind, wind); gl.uniform1f(u.uGlitch, glitch); gl.uniform1f(u.uLevel, level);
+      gl.uniform1f(u.uNeon, o.neon); gl.uniform1f(u.uRim, o.rim);
+      gl.uniform3fv(u.uRimA, o.rimA); gl.uniform3fv(u.uRimB, o.rimB);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!shown) { shown = true; el.classList.add('live'); } // hide the flat image only once a frame exists
+    },
+  };
+  el.addEventListener('click', () => { if (!still) { wink = clock; me.glitch(1); } });
+  return me;
+}

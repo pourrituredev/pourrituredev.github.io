@@ -52,7 +52,7 @@ h1{font:900 min(12.4vw,21svh,158px)/1 var(--display);letter-spacing:.02em;margin
 .low #nave,.low #solid,.low .her canvas{display:none}
 .low .her.live img{opacity:1}
 .low .her{cursor:auto}
-.low .her::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:-148%;top:-94%;width:400%;height:320%;background:url(scene.webp) center/100% 100%;
+.low .her::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:-148%;top:-94%;width:400%;height:320%;background:url(scene.webp?e008e2ed) center/100% 100%;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
 .low h1{color:var(--cream);text-shadow:.012em .012em 0 var(--pink),.024em .024em 0 var(--raspberry),.036em .036em 0 var(--raspberry),.048em .048em 0 #5b1235,-.014em -.01em 0 var(--teal-light)}
 .low .links svg{opacity:1;animation:float 3.2s ease-in-out infinite;transition:scale .3s cubic-bezier(.2,.9,.2,1)}

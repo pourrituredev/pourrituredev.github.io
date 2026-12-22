@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="version" content="4a39faa9">
+<script type="importmap">{"imports":{"/assets/audio.js":"/assets/audio.js?07b0f43b","/assets/cathedral.js":"/assets/cathedral.js?1e7b654b","/assets/gl.js":"/assets/gl.js?d4103641","/assets/her.js":"/assets/her.js?fc4707b2","/assets/quality.js":"/assets/quality.js?df43b0e7","/assets/scene.js":"/assets/scene.js?314c1b2a","/assets/solid.js":"/assets/solid.js?dfa37e63","/assets/walk.js":"/assets/walk.js?2a55dbe8"}}</script>
+<script>
+// A cached copy of this page may be up to 10 minutes old: ask the server, and reload once if so.
+fetch(location.pathname, { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(t => {
+  const now = t.match(/name="version" content="(\w+)"/)?.[1], mine = document.querySelector('[name=version]').content;
+  if (now && now !== mine && sessionStorage.getItem('fresh') !== now) { sessionStorage.setItem('fresh', now); location.reload(); }
+}).catch(() => {});
+</script>
 <title>Pourriture</title>
 <meta name="description" content="Pourriture. Music and dev. X, YouTube and GitHub.">
 <meta name="theme-color" content="#121113">
@@ -13,20 +22,20 @@
 <meta property="og:image" content="https://pourrituredev.github.io/assets/card.jpg?2">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@pourrituredev">
-<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="icon" href="assets/icon.svg?95b1a784" type="image/svg+xml">
+<link rel="icon" href="assets/icon-32.png?16cf54e9" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon.png?e35cdaef">
 <link rel="preload" href="assets/tektur.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/base.css">
-<link rel="stylesheet" href="assets/cathedral.css">
+<link rel="stylesheet" href="assets/base.css?cd0296b0">
+<link rel="stylesheet" href="assets/cathedral.css?61a5b5a4">
 <link rel="preload" href="assets/chakra-petch.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="modulepreload" href="assets/gl.js">
-<link rel="modulepreload" href="assets/her.js">
-<link rel="modulepreload" href="assets/solid.js">
-<link rel="modulepreload" href="assets/audio.js">
-<link rel="modulepreload" href="assets/quality.js">
-<link rel="modulepreload" href="assets/scene.js">
-<script type="module" src="assets/cathedral.js"></script>
+<link rel="modulepreload" href="assets/gl.js?d4103641">
+<link rel="modulepreload" href="assets/her.js?fc4707b2">
+<link rel="modulepreload" href="assets/solid.js?dfa37e63">
+<link rel="modulepreload" href="assets/audio.js?07b0f43b">
+<link rel="modulepreload" href="assets/quality.js?df43b0e7">
+<link rel="modulepreload" href="assets/scene.js?314c1b2a">
+<script type="module" src="assets/cathedral.js?1e7b654b"></script>
 </head>
 <body>
 <canvas id="nave" aria-hidden="true"></canvas>

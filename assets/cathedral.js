@@ -1,8 +1,9 @@
 import { QUAD, program, pointer, loop, still, coarse } from './gl.js';
 import { her } from './her.js';
+import { solid } from './solid.js';
 import { sound, readSound, soundButton } from './audio.js';
 
-// A pointed-arch nave, raymarched. uHead puts the vanishing point (and the
+// A pointed-arch nave of black metal and neon, raymarched. uHead puts the vanishing point (and the
 // rose window) exactly behind her head at any screen size; uSize is her height.
 const FS = `#version 300 es
 precision highp float;
@@ -25,28 +26,30 @@ float map(vec3 p){
   d=min(d,max(length(c)-.44,p.y-.35));
   return min(d,p.y);
 }
-// stained glass: cells separated by lead
+// the rose window, rebuilt as a projected machine: rings of light that counter-rotate
+float ln(float d,float w){d=abs(d);return smoothstep(w,w*.3,d)+.3*exp(-d*26.);}
 vec4 rose(vec2 p){
-  float r=length(p)/RR,a=atan(p.y,p.x)+uSpin,TAU=6.28318;
-  if(r>1.)return vec4(0);
-  vec3 c;float lead=1.;
-  float n=r<.2?6.:r<.62?12.:24.,s=TAU/n,k=floor(a/s),f=(fract(a/s)-.5)*s*r;
-  float hw=s*r*.5; lead=min(lead,hw-abs(f));
-  if(r<.2){c=CRM;lead=min(lead,.2-r);}
-  else if(r<.62){                                               // twelve pointed petals
-    float y=(r-.2)/.42,pet=(1.-pow(y,2.2))*.2*smoothstep(-.12,.35,y)+.012;
-    float d=pet-abs(f);c=d>0.?(mod(k,2.)<.5?PNK:TLI):mix(TEA,RAS,mod(k,2.))*.7;lead=min(lead,min(abs(d)*1.1,min(r-.2,.62-r)));
-    if(d>0.){float q=length(vec2(f,r-.47));c=q<.035?CRM:c;lead=min(lead,abs(q-.035));}
-  }else{                                                        // ring of roundels
-    vec2 q=vec2(f,r-.8);float d=length(q)-.088;
-    c=d<0.?(mod(k,3.)<.5?PNK:mod(k,3.)<1.5?TLI:RAS*1.2):mix(RAS,TEA,step(.8,r))*.6;
-    lead=min(lead,min(abs(d),min(r-.62,1.-r)));
-    if(d<0.){float t=length(q)-.035;c=t<0.?CRM*.9:c;lead=min(lead,abs(t));}
+  float r=length(p)/RR,a=atan(p.y,p.x),TAU=6.28318; if(r>1.)return vec4(0);
+  vec3 c=mix(vec3(.05,.006,.03),vec3(.0,.035,.036),r);
+  c+=TLI*.05*smoothstep(.46,.5,abs(fract(p.x*4.)-.5))+TLI*.05*smoothstep(.46,.5,abs(fract(p.y*4.)-.5));
+  float s=TAU/12.,b=a+uSpin,k=floor(b/s),f=(fract(b/s)-.5)*s*r;
+  if(r>.2&&r<.62){                                              // twelve blades
+    float y=(r-.2)/.42,pet=(1.-pow(y,2.2))*.2*smoothstep(-.12,.35,y)+.012,d=abs(f)-pet;vec3 q=mod(k,2.)<.5?PNK:TLI;
+    if(d<0.)c+=q*(.24+.2*step(.5,fract(r*46.-uT*1.5))+.3*y*y);
+    c+=q*ln(d,.011)*1.25; c+=CRM*ln(length(vec2(f,r-.45))-.028,.009)*step(d,0.);
   }
-  c*=.72+.5*noise(p*7.+k)+.25*noise(p*40.);
-  float beat=1.+uBass*.9*smoothstep(.5,0.,abs(fract(r-uT*.6)-.5));
-  c=mix(c,c*uTint*1.6,uFlash*.6);
-  return vec4(c*beat*smoothstep(.004,.016,lead),1.);
+  s=TAU/72.;b=a-uSpin*2.2;k=floor(b/s);f=abs(fract(b/s)-.5);    // ticks
+  if(r>.645&&r<.69+.03*step(.8,hash(vec2(k,2.))))c+=mix(TLI,CRM,step(5.5,mod(k,6.)))*smoothstep(.34,.26,f)*1.1;
+  s=TAU/96.;b=a+uSpin*.8;k=floor(b/s);float row=floor((r-.74)/.045);  // data ring
+  if(row>=0.&&row<3.){float on=step(.46,hash(vec2(k*1.7+row*31.,floor(uT*(1.+hash(vec2(k,row))*4.))))),fr=fract((r-.74)/.045);
+    vec3 q=mod(floor(k/8.),3.)<1.?PNK:mod(floor(k/8.),3.)<2.?TLI:RAS*1.3;
+    c+=q*on*step(mod(k,8.),6.5)*smoothstep(.42,.32,abs(fract(b/s)-.5))*smoothstep(.42,.32,abs(fr-.5))*.95;}
+  s=TAU/6.;b=a-uSpin*1.4;f=fract(b/s);if(r>.915&&r<.955)c+=PNK*step(f,.72)*(.7+.6*smoothstep(.5,.72,f));  // arcs
+  c+=CRM*(smoothstep(.13,.0,r)*1.2+ln(r-.17,.012))+TLI*ln(r-.625,.007)+PNK*ln(r-.72,.007)+TLI*ln(r-.89,.007)+PNK*ln(r-.985,.012)*1.2;
+  float w=fract(uT*.35);c+=PNK*exp(-abs(r-w)*22.)*(1.-w)*(.35+uBass*2.);  // shockwave
+  c*=.9+.1*sin(p.y*90.+uT*6.);
+  c=mix(c,(c*.45+dot(c,vec3(.4)))*uTint,uFlash*.7);
+  return vec4(c*(1.+uBass*.5),1.);
 }
 vec3 tube(float id){return mod(id,2.)<.5?RAS*1.5+vec3(.1,0,.05):TEA*1.5;}
 float pulse(float z){return .35+.9*pow(.5+.5*sin(z*.9-uT*1.6),6.)+uBass*1.3;}
@@ -58,19 +61,28 @@ vec3 shade(vec3 p,vec3 rd,out float refl){
   vec3 toR=vec3(0,RY,END-.6)-p;float dr=length(toR);toR/=dr;
   float dif=max(dot(n,toR),0.);
   float ao=clamp(map(p+n*.25)/.25,0.,1.);
-  vec3 stone=vec3(.16,.145,.165)*(.65+.5*noise(p.yz*vec2(3.,5.)+p.x*4.));
-  float jy=fract(p.y*1.6),jl=smoothstep(.0,.03,jy)*smoothstep(1.,.97,jy);if(p.y<H)stone*=.55+.45*jl;
+  // black metal plates with seams and tiny status lights
+  vec3 stone=vec3(.115,.105,.135)*(.85+.3*noise(p.yz*vec2(3.,5.)+p.x*4.));
+  float jy=fract(p.y*1.25),jl=smoothstep(.0,.025,jy)*smoothstep(1.,.975,jy);if(p.y<H)stone*=.4+.6*jl;
+  vec3 led=vec3(0);{vec2 g=vec2((p.z+p.x)*6.,p.y*5.),ci=floor(g),cf=fract(g)-.5;float k=hash(ci+3.);if(p.y<H&&p.y>.3&&k>.955)led=(k>.98?PNK:TLI)*smoothstep(.16,.05,max(abs(cf.x),abs(cf.y)))*step(.3,hash(ci+floor(uT*2.)))*1.6;}
   vec3 c=stone*(mix(RAS,PNK,.4)*2.6*dif*(6./(3.+dr*dr*.35))+vec3(.05,.045,.06))*ao;
+  vec3 rr=reflect(rd,n);c+=(mix(PNK,CRM,.3)*pow(max(dot(rr,toR),0.),22.)*(p.y>H?.22:.9)+TEA*.25*pow(1.-max(dot(-rd,n),0.),3.))*ao;
   float id=floor((p.z+BAY*.5)/BAY),z=bayz(p.z),v=vault(p);
-  c+=stone*tube(id)*pulse(id*BAY)*1.5/(1.+z*z*26.)*ao;          // neon spill on stone
+  c+=stone*tube(id)*pulse(id*BAY)*2./(1.+z*z*22.)*ao+led;      // neon spill on the plates
+  float az=abs(z);if(p.y>.4&&(p.y>H-.1?v>.2&&v<.3:abs(p.x)<W-.3)&&az<.07){   // the tubes themselves
+    float k=smoothstep(.05,.03,az);c=mix(c,tube(id)*1.6+CRM*.75*smoothstep(.028,.008,az),k)*(k>.5?.75+pulse(id*BAY)*.45:1.);}
   if(p.y>.03&&v<.05&&p.y<H+.6){                                 // side lancets
     float lz=abs(p.z-(floor(p.z/BAY)+.5)*BAY),yy=p.y-.9,w=.36;
     float top=2.2,s=yy<top?w-lz:(w+.5)-length(vec2(lz+.5,yy-top));
-    if(yy>0.&&s>0.){vec2 g=vec2(p.z*7.,p.y*3.5);g.x+=mod(floor(g.y),2.)*.5;vec2 ce=fract(g)-.5;float k=hash(floor(g)+id);
-      vec3 gl=k<.35?TEA:k<.7?RAS*.8:k<.9?TLI*.7:PNK;float l=smoothstep(.5,.42,max(abs(ce.x),abs(ce.y)))*smoothstep(0.,.04,s);
-      c=gl*l*(.55+.4*noise(g*.8+uT*.15))*(1.+uLevel*.7);}
-  }
-  if(p.y<.02){refl=.62;vec2 g=abs(fract(p.xz*1.1)-.5);c*=.4+.6*smoothstep(.5,.485,max(g.x,g.y));}
+    if(yy>0.&&s>0.){                                            // screens of falling code
+      vec2 g=vec2(p.z*9.,p.y*6.);vec2 ci=floor(g),cf=fract(g);float sp=1.5+hash(vec2(ci.x,id))*3.,hd=fract(-ci.y*.045-uT*sp*.06+hash(vec2(ci.x,id+9.))+0.);
+      vec2 b=floor(cf*vec2(4.,5.));float on=step(.5,hash(b+ci*7.+floor(uT*(1.+3.*hash(ci)))))*step(b.x,2.5)*step(b.y,3.5);
+      vec3 q=mod(id,2.)<.5?TLI:PNK;float br=pow(1.-hd,3.);c=q*.05+on*mix(q,CRM,smoothstep(.9,1.,1.-hd))*(br*1.5+.08)*(1.+uLevel);}
+    c+=(mod(id,2.)<.5?TLI:PNK)*ln(s,.025)*.9*step(-.12,s)*step(-.05,yy)*step(p.y,H+.5);}
+  if(p.y<.02){refl=.62;vec2 g=abs(fract(p.xz*1.1)-.5);c*=.4+.6*smoothstep(.5,.485,max(g.x,g.y));
+    float gx=abs(abs(p.x)-1.55),pk=pow(fract(p.z*.16-uT*.45+step(0.,p.x)*.4),7.);   // light rails to the altar
+    c+=(p.x<0.?PNK:TLI)*(smoothstep(.03,.012,gx)*(.4+pk*2.5)+exp(-gx*9.)*(.05+pk*.4));
+    float gz=abs(bayz(p.z));c+=mix(PNK,TLI,.5)*smoothstep(.022,.008,gz)*.28*step(abs(p.x),1.55);}
   return c;
 }
 vec3 trace(vec3 ro,vec3 rd,int steps,out vec3 hit,out float refl){
@@ -78,10 +90,10 @@ vec3 trace(vec3 ro,vec3 rd,int steps,out vec3 hit,out float refl){
   for(int i=0;i<steps;i++){
     vec3 p=ro+rd*t;float d=map(p);
     if(p.y>.4){float z=bayz(p.z),id=floor((p.z+BAY*.5)/BAY),v=vault(p)-.27;float q=p.y>H-.2?length(vec2(v,z)):length(vec2(abs(p.x)-W+.42,z));
-      g+=tube(id)*pulse(id*BAY)*(.0011/(.0009+q*q)+.012*exp(-q*3.))*min(d,.4);}
+      g+=tube(id)*pulse(id*BAY)*(.0011/(.0009+q*q)*clamp(d,.035,.4)+.012*exp(-q*3.)*min(d,.4));}
     if(d<.0018*t+.001)break;t+=d*.86;if(t>te){t=te;break;}
   }
-  hit=ro+rd*t;vec3 c=shade(hit,rd,refl);
+  hit=ro+rd*t;vec3 c=shade(hit,rd,refl);if(hit.y>H)c*=mix(.3,1.,smoothstep(1.5,7.,t));
   float f=1.-exp(-t*.055);c=mix(c,vec3(.13,.03,.08)+RAS*.12*uLevel,f*.55);
   return c+g;
 }
@@ -120,8 +132,9 @@ try {
 } catch (e) { console.error(e); }
 
 const she = await her(figure, { rim: .55 }).catch(e => (console.error(e), { draw() {}, glitch() {} }));
+const logos = await solid(document.querySelector('.front')).catch(e => (console.error(e), { draw() {}, spin() {} }));
 links.forEach((a, i) => {
-  const on = () => { aim = tints[i]; hover = 1; she.glitch(.55); redraw(); }, off = () => { hover = 0; redraw(); };
+  const on = () => { aim = tints[i]; hover = 1; she.glitch(.55); logos.spin(i, true); redraw(); }, off = () => { hover = 0; logos.spin(i, false); redraw(); };
   a.addEventListener('pointerenter', on); a.addEventListener('focus', on);
   a.addEventListener('pointerleave', off); a.addEventListener('blur', off);
 });
@@ -134,7 +147,7 @@ let level = coarse ? 3 : 4, slow = 0, frames = 0, ceiling = scales.length - 1, s
 
 function draw(t, dt) {
   start ??= t; readSound(); wave();
-  she.draw(t, dt, sound.bass);
+  she.draw(t, dt, sound.bass); logos.draw(t, dt, sound.bass, level < 2 ? 1 : 2);
   if (!nave) return;
   const { gl, u } = nave;
   if (!locked && !still) {

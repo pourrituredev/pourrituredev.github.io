@@ -46,3 +46,19 @@ h1{font:900 min(12.4vw,21svh,158px)/1 var(--display);letter-spacing:.02em;margin
   .links a{height:min(19svh,70px);min-height:52px;grid-template-columns:70px auto minmax(0,1fr);align-items:center;--cut:11px;--cell:78px}
   .links svg{grid-row:1;width:34px}.links b{align-self:center;font-size:21px}.links span{justify-self:end}
 }
+
+/* LQ: no WebGL. One picture of the scene, sized and placed from her box so the
+   window stays behind her head, a flat wordmark and logos, and light CSS motion. */
+.low #nave,.low #solid,.low .her canvas{display:none}
+.low .her.live img{opacity:1}
+.low .her{cursor:auto}
+.low .her::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:-148%;top:-94%;width:400%;height:320%;background:url(scene.webp) center/100% 100%;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.low h1{color:var(--cream);text-shadow:.012em .012em 0 var(--pink),.024em .024em 0 var(--raspberry),.036em .036em 0 var(--raspberry),.048em .048em 0 #5b1235,-.014em -.01em 0 var(--teal-light)}
+.low .links svg{opacity:1;animation:float 3.2s ease-in-out infinite;transition:scale .3s cubic-bezier(.2,.9,.2,1)}
+.low .links li:nth-child(2) svg{animation-delay:-1.1s}.low .links li:nth-child(3) svg{animation-delay:-2.2s}
+.low .links a:is(:hover,:focus-visible) svg{scale:1.18}
+.low .links li{animation:arrive .5s cubic-bezier(.2,.9,.2,1) backwards}
+.low .links li:nth-child(2){animation-delay:.08s}.low .links li:nth-child(3){animation-delay:.16s}
+@keyframes float{50%{transform:translateY(-5px) rotate(-4deg)}}
+@keyframes arrive{from{opacity:0;transform:translateY(16px)}}

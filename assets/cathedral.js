@@ -158,16 +158,16 @@ const tints = [[1, .93, .84], [.98, .2, .42], [.15, .78, .7]];
 let redraw = () => {};
 let tint = tints[0].slice(), aim = tints[0], flash = 0, hover = 0, spin = 0, nave = null;
 
-try {
+// The 3D is only started when a quality level needs it.
+let she = { draw() {}, glitch() {} }, logos = { draw() {}, spin() {} }, engine = null;
+async function boot() {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
-  if (gl) { nave = { gl, ...program(gl, QUAD, FS) }; gl.useProgram(nave.p); }
-  canvas.addEventListener('webglcontextlost', () => { nave = null; });
-} catch (e) { console.error(e); }
+  if (!gl) throw new Error('WebGL2 is not available');
+  nave = { gl, ...program(gl, QUAD, FS) }; gl.useProgram(nave.p);
+  canvas.addEventListener('webglcontextlost', () => { nave = null; q.fail(); });
+  [she, logos] = await Promise.all([her(figure, { rim: .55 }), solid(document.querySelector('.front'))]);
+}
 
-const [she, logos] = await Promise.all([
-  her(figure, { rim: .55 }).catch(e => (console.error(e), { draw() {}, glitch() {} })),
-  solid(document.querySelector('.front')).catch(e => (console.error(e), { draw() {}, spin() {} })),
-]);
 links.forEach((a, i) => {
   const on = () => { aim = tints[i]; hover = 1; she.glitch(.55); logos.spin(i, true); redraw(); }, off = () => { hover = 0; logos.spin(i, false); redraw(); };
   a.addEventListener('pointerenter', on); a.addEventListener('focus', on);
@@ -176,11 +176,18 @@ links.forEach((a, i) => {
 
 const q = quality(document.querySelector('.quality'), () => redraw());
 const pulses = new Float32Array(32);
+const root = document.documentElement;
 let start = null, tickN = 0, drawn = '';
 
 function draw(t, dt) {
-  start ??= t; readSound(); wave(); q.tick(t);
-  const { scale: s, steps, mirror, sharp, every } = q.now;
+  readSound(); wave();
+  const { low, scale: s, steps, mirror, sharp, every } = q.now;
+  if (low) { root.classList.add('low'); return; }
+  if (engine !== 'ready') {
+    if (!engine) { engine = 'loading'; boot().then(() => { engine = 'ready'; }, e => { console.error(e); engine = 'ready'; q.fail(); }).then(() => redraw()); }
+    return;
+  }
+  root.classList.remove('low'); start ??= t; q.tick(t);
   she.draw(t, dt, sound.bass, sharp); logos.draw(t, dt, sound.bass, sharp);
   const k = 1 - Math.exp(-dt * 5);
   flash += (hover - flash) * k; for (let i = 0; i < 3; i++) tint[i] += (aim[i] - tint[i]) * k;
@@ -188,9 +195,8 @@ function draw(t, dt) {
   if (!nave) return;
   const { gl, u } = nave;
   const w = Math.max(1, canvas.clientWidth * s | 0), h = Math.max(1, canvas.clientHeight * s | 0);
-  // a frozen scene is only redrawn when the window changes, a slow one every other frame
-  const key = w + 'x' + h, intro = still || !every ? 1 : 1 - (1 - Math.min(1, (t - start) / 3.6)) ** 4;
-  if (!still && drawn === key && (every ? tickN++ % every : true)) return;
+  const key = w + 'x' + h, intro = still ? 1 : 1 - (1 - Math.min(1, (t - start) / 3.6)) ** 4;
+  if (!still && drawn === key && tickN++ % every) return;
   drawn = key;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   gl.viewport(0, 0, w, h);
@@ -206,7 +212,7 @@ function draw(t, dt) {
   gl.uniform1f(u.uSpin, spin); gl.uniform1f(u.uFlash, flash); gl.uniform3fv(u.uTint, tint);
   gl.uniform1i(u.uSteps, coarse ? Math.min(steps, 54) : steps); gl.uniform1i(u.uMirror, mirror);
   gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);
-  // she only counts as cover while whole, and a frozen scene must be complete because she can still glitch
-  visible(w, h, s, every && she.whole ? b : null, every ? links.map(a => a.getBoundingClientRect()) : [], (x, y, rw, rh) => { gl.scissor(x, y, rw, rh); gl.drawArrays(gl.TRIANGLES, 0, 3); });
+  // she only counts as cover while whole, not mid-glitch
+  visible(w, h, s, she.whole ? b : null, links.map(a => a.getBoundingClientRect()), (x, y, rw, rh) => { gl.scissor(x, y, rw, rh); gl.drawArrays(gl.TRIANGLES, 0, 3); });
 }
 redraw = loop(draw);

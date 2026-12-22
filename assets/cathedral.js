@@ -2,6 +2,7 @@ import { QUAD, program, pointer, loop, still, coarse } from './gl.js';
 import { her } from './her.js';
 import { SCENE, setPulses } from './scene.js';
 import { quality } from './quality.js';
+import { decorate } from './season.js';
 import { solid } from './solid.js';
 import { sound, readSound, soundButton } from './audio.js';
 
@@ -26,8 +27,12 @@ ${SCENE}void main(){
   float d=length(uv),a=atan(uv.y,uv.x);                          // shafts of light from the rose
   float ray=pow(noise(vec2(a*5.+uSpin*2.,uT*.12)),2.)*.7+pow(noise(vec2(a*13.-uSpin,uT*.2+4.)),3.)*.7;
   c+=mix(PNK,TLI,.5+.5*sin(a*3.+uT*.2))*ray*exp(-d*1.55)*smoothstep(.12,.5,d)*(.34+uBass*.35);
+#ifdef XMAS
+  c+=flakes(uv);
+#else
   for(int i=0;i<3;i++){float k=float(i),s=9.+k*7.;vec2 q=uv*s+vec2(sin(uT*.3+k)*.6,uT*(.35+k*.16));vec2 id=floor(q);float n=hash(id+k*17.);  // ash
     vec2 w=fract(q)-.5-(vec2(hash(id+3.),hash(id+7.))-.5)*.7;if(n>.8)c+=mix(PNK,TLI,step(.9,n))*smoothstep(.06,.0,length(w))*.55*(.5+.5*sin(uT*2.+n*90.));}
+#endif
   c=c*(1.+.25*c)/(1.+c*.62);
   vec2 v=gl_FragCoord.xy/uRes-.5;c*=1.-dot(v,v)*.85;
   c+=(hash(gl_FragCoord.xy+fract(uT)*91.)-.5)*.028;
@@ -68,7 +73,8 @@ const canvas = document.getElementById('nave'), figure = document.querySelector(
 const wave = soundButton(document.getElementById('sound'));
 const links = [...document.querySelectorAll('.links a')];
 const tints = [[1, .93, .84], [.98, .2, .42], [.15, .78, .7]];
-let redraw = () => {};
+let redraw = () => {}, snow = null; // snow: only at Christmas, see season.js
+decorate({ plates: [...links, document.querySelector('.enter')], picture: figure.querySelector('img'), pointer, still, coarse }).then(s => { snow = s; redraw(); });
 let tint = tints[0].slice(), aim = tints[0], flash = 0, hover = 0, spin = 0, nave = null;
 
 // The 3D is only started when a quality level needs it.
@@ -94,6 +100,7 @@ let start = null, tickN = 0, drawn = '';
 function draw(t, dt) {
   readSound(); wave();
   const { low, scale: s, steps, mirror, sharp, every } = q.now;
+  snow?.draw(t, dt, low);
   if (low) { root.classList.add('low'); return; }
   if (engine !== 'ready') {
     if (!engine) { engine = 'loading'; boot().then(() => { engine = 'ready'; }, e => { console.error(e); engine = 'ready'; q.fail(); }).then(() => redraw()); }

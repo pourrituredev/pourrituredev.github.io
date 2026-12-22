@@ -3,6 +3,7 @@ import { SCENE, setPulses } from './scene.js';
 import { puppet } from './her.js';
 import { forge } from './solid.js';
 import { quality } from './quality.js';
+import { XMAS, dress } from './season.js';
 import { sound, readSound, soundButton, footstep } from './audio.js';
 
 // Every frame she and the logos are drawn into one atlas texture, at the size they
@@ -40,8 +41,12 @@ void main(){
   if(uSun.z>0.){vec2 q=(uv-uSun.xy)*uSun.z;float d=length(q),a=atan(q.y,q.x);   // shafts of light from the rose
     float ray=pow(noise(vec2(a*5.+uSpin*2.,uT*.12)),2.)*.7+pow(noise(vec2(a*13.-uSpin,uT*.2+4.)),3.)*.7;
     c+=mix(PNK,TLI,.5+.5*sin(a*3.+uT*.2))*ray*exp(-d*1.55)*smoothstep(.12,.5,d)*(.3+uBass*.35);}
+#ifdef XMAS
+  c+=flakes(uv+uTurn);
+#else
   for(int i=0;i<3;i++){float k=float(i),s=9.+k*7.;vec2 q=(uv+uTurn)*s+vec2(sin(uT*.3+k)*.6,uT*(.35+k*.16));vec2 id=floor(q);float n=hash(id+k*17.);  // ash
     vec2 w=fract(q)-.5-(vec2(hash(id+3.),hash(id+7.))-.5)*.7;if(n>.82)c+=mix(PNK,TLI,step(.91,n))*smoothstep(.06,.0,length(w))*.5*(.5+.5*sin(uT*2.+n*90.));}
+#endif
   c=c*(1.+.25*c)/(1.+c*.62);
   vec2 v=gl_FragCoord.xy/uRes-.5;c*=1.-dot(v,v)*.6;
   c+=(hash(gl_FragCoord.xy+fract(uT)*91.)-.5)*.028;
@@ -117,6 +122,10 @@ function walk(dt) {
   if (k('Space') && playing && me.y === 0) me.vy = 3.6;
   me.vy -= 10 * dt; me.y = Math.max(0, me.y + me.vy * dt); if (me.y === 0) me.vy = Math.max(0, me.vy);
   for (const [o, r] of [...LINKS.map(o => [o, .72]), [HER, 2.1]]) { const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz) || 1; if (d < r) { me.x = o.x + dx / d * r; me.z = o.z + dz / d * r; } }
+  if (XMAS) { // around the trees, placed as in treeAt() in scene.js
+    const side = me.x < 0 ? -1 : 1, z0 = side < 0 ? .95 : 2.85, dx = me.x - side * 2.62, dz = me.z - z0 - Math.round((me.z - z0) / 3.8) * 3.8, d = Math.hypot(dx, dz) || 1;
+    if (d < .95) { me.x += dx * (.95 / d - 1); me.z += dz * (.95 / d - 1); }
+  }
   me.x = Math.max(-2.45, Math.min(2.45, me.x)); me.z = Math.max(BACK + .55, Math.min(END - .6, me.z));
   const speed = Math.hypot(me.vx, me.vz), before = Math.floor(me.stride / Math.PI);
   if (me.y === 0) me.stride += speed * dt * (run ? 1.7 : 2.3);
@@ -125,6 +134,7 @@ function walk(dt) {
   return speed;
 }
 const open = $('#open'), hi = $('#hi');
+if (XMAS) hi.lastElementChild.textContent = 'Merry Christmas!';
 function aim() {
   let best = null, score = .55;
   for (const o of [...LINKS, HER]) { const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz), c = (dx * Math.sin(me.yaw) + dz * Math.cos(me.yaw)) / d; if (d < (o === HER ? 4.6 : 2.9) && c > score) { best = o; score = c; } }
@@ -149,7 +159,7 @@ async function boot() {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL2 is not available');
   const { p, u } = program(gl, QUAD, FS), [img, forged] = await Promise.all([loadImage('../assets/pourriture.webp'), forge(gl, LINKS.map(l => l.d))]);
-  shop = forged; doll = puppet(gl, img);
+  shop = forged; doll = puppet(gl, img, await dress(img));
   const atlas = gl.createTexture(), fbo = gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D, atlas); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, AW, AH);
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);

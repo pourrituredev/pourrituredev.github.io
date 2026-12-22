@@ -1,5 +1,6 @@
 // Background music, streamed only once someone turns it on.
 // The volume is kept between visits; music that is on carries over to the next page of the site.
+import { XMAS } from './season.js';
 export const sound = { on: false, level: 0, bass: 0 };
 const REACT = .16; // how strongly the visuals follow the music, 0 to 1
 const recall = (s, k) => { try { return s.getItem(k); } catch { return null; } };
@@ -22,7 +23,7 @@ export function footstep(run) {
   if (!sound.on || !ctx) return;
   if (!grit) { grit = ctx.createBuffer(1, 4410, 44100); const d = grit.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 4; }
   const s = ctx.createBufferSource(), l = ctx.createBiquadFilter(), g = ctx.createGain();
-  s.buffer = grit; s.playbackRate.value = .5 + Math.random() * .2; l.type = 'lowpass'; l.frequency.value = 700; g.gain.value = run ? .6 : .4;
+  s.buffer = grit; s.playbackRate.value = .5 + Math.random() * .2; l.type = 'lowpass'; l.frequency.value = XMAS ? 2400 : 700; g.gain.value = run ? .6 : .4;
   s.connect(l).connect(g).connect(gain); s.start();
 }
 

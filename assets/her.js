@@ -1,6 +1,7 @@
 // Animates her from ONE flat image. Every motion below is a coordinate warp in
 // a fragment shader, in the pixel space of the original 1299px artwork.
 import { QUAD, program, loadImage, pointer, still } from './gl.js';
+import { dress } from './season.js';
 
 const FS = `#version 300 es
 precision highp float;
@@ -60,7 +61,7 @@ void main(){
 }`;
 
 // Streaks / blush / sleeve thorns picked out by colour, once, at half size.
-function glowMap(img) {
+function glowMap(img, extra) {
   const n = 512, c = document.createElement('canvas'); c.width = c.height = n;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, n, n);
   const d = x.getImageData(0, 0, n, n), a = d.data;
@@ -74,13 +75,14 @@ function glowMap(img) {
     }
     a[i] = out[0]; a[i + 1] = out[1]; a[i + 2] = out[2]; a[i + 3] = 255;
   }
-  x.putImageData(d, 0, 0); return c;
+  x.putImageData(d, 0, 0); if (extra) x.drawImage(extra.glow, 0, 0, n, n); return c;
 }
 
 // Her drawing program for any WebGL2 context. render() fills the current viewport,
 // n pixels square at (x, y), with a 10% margin around the artwork.
-export function puppet(gl, img) {
-  const { p, u } = program(gl, QUAD, FS), tex = [img, glowMap(img)].map(src => {
+// extra: a dressed-up { img, glow } from season.js, or null.
+export function puppet(gl, img, extra) {
+  const { p, u } = program(gl, QUAD, FS), tex = [extra?.img || img, glowMap(img, extra)].map(src => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
@@ -120,7 +122,7 @@ export async function her(el, opt = {}) {
   const canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true');
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
   if (!gl) return { draw() {}, glitch() {} };
-  const doll = puppet(gl, await loadImage(el.querySelector('img').src));
+  const pic = el.querySelector('img'), img = await loadImage(pic.dataset.plain || pic.src), doll = puppet(gl, img, await dress(img));
   el.append(canvas);
   let shown = false, gx = 0, gy = 0, wind = 0, lastX = pointer.x;
   const me = {

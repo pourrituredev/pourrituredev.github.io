@@ -1,18 +1,32 @@
 // Real 3D logos and wordmark: each flat shape becomes a signed distance field,
 // which a fragment shader extrudes into three chamfered slabs and raymarches.
 import { QUAD, program, pointer, still } from './gl.js';
+import { XMAS, DEFINE } from './season.js';
 
 const FS = `#version 300 es
-precision highp float;
+${DEFINE}precision highp float;
 uniform sampler2D uSdf; uniform vec4 uView; uniform vec2 uHalf,uRot,uLight; uniform vec3 uFace,uSide,uSide2;
 uniform float uDist,uDepth,uGap,uT,uHot,uGlitch,uReveal,uScale,uBass,uCh; out vec4 o;
 float h(float n){return fract(sin(n*91.7)*4375.5);}
 float shape(vec2 p){vec2 q=abs(p)-uHalf;float out_=length(max(q,0.));vec2 c=clamp(p,-uHalf,uHalf);
   return texture(uSdf,vec2(.5)+c/uHalf*.5*vec2(1,-1)).r+out_;}
+#ifdef XMAS
+vec2 shapes(vec2 p){vec2 q=abs(p)-uHalf,c=clamp(p,-uHalf,uHalf);return texture(uSdf,vec2(.5)+c/uHalf*.5*vec2(1,-1)).rg+length(max(q,0.));}  // letter, snow
+float snow(float d,vec3 p){return max(d,abs(p.z)-uDepth*.5-uGap-.025)*.9;}
+#endif
 float map(vec3 p){
   if(uGlitch>.01){float b=floor(p.y*14.),s=floor(uT*24.);p.x+=(h(b+s)>.6?1.:0.)*(h(b*3.+s)-.5)*.34*uGlitch;}
-  float t=uDepth/3.,g=t+uGap,zi=clamp(round(p.z/g),-1.,1.),z=abs(p.z-g*zi)-t*.5,d=shape(p.xy)+abs(zi)*uGap*.06;
+  float t=uDepth/3.,g=t+uGap,zi=clamp(round(p.z/g),-1.,1.),z=abs(p.z-g*zi)-t*.5;
+#ifdef XMAS
+  vec2 both=shapes(p.xy);float d=both.x+abs(zi)*uGap*.06;
+#else
+  float d=shape(p.xy)+abs(zi)*uGap*.06;
+#endif
+
   float ch=uCh;
+#ifdef XMAS
+  return min(max(max(d,z),(d+z+ch)*.7071),snow(both.y,p));
+#endif
   return max(max(d,z),(d+z+ch)*.7071);
 }
 mat3 rot(vec2 r){float a=cos(r.x),b=sin(r.x),c=cos(r.y),d=sin(r.y);return mat3(a,0,-b,0,1,0,b,0,a)*mat3(1,0,0,0,c,d,0,-d,c);}
@@ -39,6 +53,9 @@ void main(){
     float run=.55+.45*sin((p.x+p.y)*7.-uT*4.);
     vec3 side=mix(uSide,uSide2,smoothstep(-.6,.6,wn.x+wn.y*.4))*(.6+run*.6+uBass+uHot*.4)+E*.5;
     c=mix(side,face,front*step(n.z,0.)); if(n.z>.5)c=uSide*.6+E*.4;
+#ifdef XMAS
+    if(snow(shapes(p.xy).y,p)<px*.7){float l=.62+.38*wn.y-.15*wn.z;c=mix(vec3(.62,.55,.80),vec3(1.,.985,.97),clamp(l,0.,1.))+mix(uSide,uSide2,smoothstep(-.6,.6,wn.x))*.12;}
+#endif
     a=1.;
   }
   float cover=hit?1.:smoothstep(px*1.6,px*.35,md); if(!hit&&cover>0.){c=uSide;a=cover;}
@@ -69,12 +86,25 @@ function edt(grid, w, h) {
 function field(w, h, unit, paint) {
   const W = w * 2, H = h * 2, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; paint(x, W, H);
-  const a = x.getImageData(0, 0, W, H).data, out = new Float64Array(W * H), inn = new Float64Array(W * H), r = new Float32Array(w * h);
-  for (let i = 0; i < out.length; i++) { const on = a[i * 4 + 3] > 127; out[i] = on ? 0 : 1e12; inn[i] = on ? 1e12 : 0; }
-  edt(out, W, H); edt(inn, W, H);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    let s = 0; for (const k of [0, 1, W, W + 1]) { const n = j * 2 * W + i * 2 + k; s += Math.sqrt(out[n]) - Math.sqrt(inn[n]); }
-    r[j * w + i] = s / 4 / unit;
+  const a = x.getImageData(0, 0, W, H).data, on = i => a[i * 4 + 3] > 127;
+  const measure = inside => {
+    const out = new Float64Array(W * H), inn = new Float64Array(W * H), r = new Float32Array(w * h);
+    for (let i = 0; i < out.length; i++) { const v = inside(i); out[i] = v ? 0 : 1e12; inn[i] = v ? 1e12 : 0; }
+    edt(out, W, H); edt(inn, W, H);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      let s = 0; for (const k of [0, 1, W, W + 1]) { const n = j * 2 * W + i * 2 + k; s += Math.sqrt(out[n]) - Math.sqrt(inn[n]); }
+      r[j * w + i] = s / 4 / unit;
+    }
+    return r;
+  };
+  const r = measure(on);
+  if (XMAS) { // second channel: snow lying on every upper edge, a wavy band just above and below it
+    const cap = measure(i => {
+      const X = i % W, u = X / unit, up = Math.round(unit * (.05 + .02 * Math.sin(u * 8) + .012 * Math.sin(u * 21))) * W, dn = Math.round(unit * (.035 + .022 * Math.sin(u * 13 + 2))) * W;
+      return i + up < W * H && on(i + up) && !(i >= dn && on(i - dn));
+    }), both = new Float32Array(w * h * 2);
+    for (let i = 0; i < r.length; i++) { both[i * 2] = r[i]; both[i * 2 + 1] = cap[i]; }
+    return { data: both, w, h };
   }
   return { data: r, w, h };
 }
@@ -93,7 +123,7 @@ export async function forge(gl, paths) {
   const icon = d => field(160, 160, 230, (x, W) => { const z = 230 / 24; x.translate((W - 230) / 2, (W - 230) / 2); x.scale(z, z); x.fill(new Path2D(d)); });
   const make = (f, unit, o) => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.w, f.h, 0, gl.RED, gl.FLOAT, f.data);
+    gl.texImage2D(gl.TEXTURE_2D, 0, XMAS ? gl.RG16F : gl.R16F, f.w, f.h, 0, XMAS ? gl.RG : gl.RED, gl.FLOAT, f.data);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     return { t, half: [f.w / unit, f.h / unit], hot: 0, aim: 0, turn: 0, turnTo: 0, glitch: 0, ...o };
